@@ -1,0 +1,15 @@
+geometry_msgs/PointStamped seed_point
+string label
+string instance_name
+string[] aliases
+string description
+string[] functions
+float32 radius
+string selection_mode
+bool navigable
+geometry_msgs/PoseStamped entry_pose
+---
+bool success
+string object_id
+uint32 selected_point_count
+string message

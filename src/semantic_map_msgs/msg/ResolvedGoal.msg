@@ -1,0 +1,9 @@
+std_msgs/Header header
+string query_text
+string target_object_id
+string target_name
+float32 confidence
+geometry_msgs/PoseStamped goal_pose
+string[] evidence
+string status
+string message

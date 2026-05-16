@@ -1,0 +1,25 @@
+#include "geometry_msgs/msg/PointStamped.idl"
+#include "geometry_msgs/msg/PoseStamped.idl"
+
+module semantic_map_msgs {
+  module srv {
+    struct ApplyAnnotation_Request {
+      geometry_msgs::msg::PointStamped seed_point;
+      string label;
+      string instance_name;
+      sequence<string> aliases;
+      string description;
+      sequence<string> functions;
+      float radius;
+      string selection_mode;
+      boolean navigable;
+      geometry_msgs::msg::PoseStamped entry_pose;
+    };
+    struct ApplyAnnotation_Response {
+      boolean success;
+      string object_id;
+      uint32 selected_point_count;
+      string message;
+    };
+  };
+};
