@@ -10,6 +10,7 @@ const state = {
   selectedId: null,
   tool: "center",
   radius: 1.2,
+  density: 45,
   view: { scale: 1, offsetX: 0, offsetY: 0 },
   dragging: false,
   lastPointer: null,
@@ -26,12 +27,15 @@ const els = {
   sampleCount: document.querySelector("#sampleCount"),
   objectCount: document.querySelector("#objectCount"),
   frameId: document.querySelector("#frameId"),
+  frameInput: document.querySelector("#frameInput"),
   objectList: document.querySelector("#objectList"),
   dropHint: document.querySelector("#dropHint"),
   cursorReadout: document.querySelector("#cursorReadout"),
   zoomReadout: document.querySelector("#zoomReadout"),
   radiusInput: document.querySelector("#radiusInput"),
   radiusValue: document.querySelector("#radiusValue"),
+  densityInput: document.querySelector("#densityInput"),
+  densityValue: document.querySelector("#densityValue"),
   form: document.querySelector("#annotationForm"),
   editorTitle: document.querySelector("#editorTitle"),
   newObjectButton: document.querySelector("#newObjectButton"),
@@ -55,7 +59,9 @@ const els = {
 };
 
 const ctx = els.canvas.getContext("2d", { alpha: false });
-const MAX_RENDER_POINTS = 360000;
+const MAX_STORED_POINTS = 1200000;
+const MIN_RENDER_POINTS = 40000;
+const MAX_RENDER_POINTS = 520000;
 
 function parseList(value) {
   return value
@@ -90,8 +96,20 @@ function activeObject() {
   return state.map.objects.find((obj) => obj.object_id === state.selectedId) || null;
 }
 
+function currentFrameId() {
+  return (els.frameInput?.value || state.map.frame_id || "map").trim() || "map";
+}
+
+function setFrameId(frameId) {
+  state.map.frame_id = (frameId || "map").trim() || "map";
+  if (els.frameInput) els.frameInput.value = state.map.frame_id;
+  for (const obj of state.map.objects) {
+    if (obj.entry_pose) obj.entry_pose.frame_id = state.map.frame_id;
+  }
+}
+
 function normalizeObject(obj) {
-  const frameId = state.map.frame_id || "map";
+  const frameId = currentFrameId();
   const center = obj.center?.position || obj.center || { x: 0, y: 0, z: 0 };
   const entryPose = obj.entry_pose || {};
   const position = entryPose.position || center;
@@ -203,7 +221,7 @@ async function parsePcd(file) {
   if (!("x" in layout.offsets) || !("y" in layout.offsets)) {
     throw new Error("PCD must contain x and y fields.");
   }
-  const stride = Math.max(1, Math.ceil(pointCount / MAX_RENDER_POINTS));
+  const stride = Math.max(1, Math.ceil(pointCount / MAX_STORED_POINTS));
   if (dataType === "ascii") return parseAsciiPcd(bytes, headerEnd, pointCount, stride, layout);
   if (dataType === "binary") return parseBinaryPcd(bytes.slice(headerEnd), pointCount, stride, layout);
   return parseCompressedPcd(bytes.slice(headerEnd), pointCount, stride, layout);
@@ -278,6 +296,13 @@ function buildPointStore(values, total) {
   return { data, total, sampled: data.length / 3, bounds };
 }
 
+function renderStep() {
+  if (!state.points) return 1;
+  const stored = state.points.sampled;
+  const target = MIN_RENDER_POINTS + ((MAX_RENDER_POINTS - MIN_RENDER_POINTS) * state.density) / 100;
+  return Math.max(1, Math.ceil(stored / target));
+}
+
 function resizeCanvas() {
   const rect = els.canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
@@ -342,8 +367,9 @@ function drawGrid(rect) {
 function drawPoints() {
   const { data, bounds } = state.points;
   const zSpan = Math.max(0.001, bounds.maxZ - bounds.minZ);
+  const step = renderStep() * 3;
   ctx.globalAlpha = 0.82;
-  for (let i = 0; i < data.length; i += 3) {
+  for (let i = 0; i < data.length; i += step) {
     const x = data[i];
     const y = data[i + 1];
     const z = data[i + 2];
@@ -386,9 +412,9 @@ function drawObjects() {
 function updateStats() {
   els.mapName.textContent = state.map.pcd_file || state.map.map_id || "未加载地图";
   els.pointCount.textContent = state.points ? state.points.total.toLocaleString() : "0";
-  els.sampleCount.textContent = state.points ? state.points.sampled.toLocaleString() : "0";
+  els.sampleCount.textContent = state.points ? Math.ceil(state.points.sampled / renderStep()).toLocaleString() : "0";
   els.objectCount.textContent = state.map.objects.length.toString();
-  els.frameId.textContent = state.map.frame_id || "map";
+  els.frameId.textContent = currentFrameId();
   els.zoomReadout.textContent = `${Math.round(state.view.scale * 100)}%`;
   els.dropHint.classList.toggle("is-hidden", Boolean(state.points));
 }
@@ -454,7 +480,7 @@ function saveFromForm(event) {
       z: Number(fields.centerZ.value || 0),
     },
     entry_pose: {
-      frame_id: state.map.frame_id || "map",
+      frame_id: currentFrameId(),
       position: {
         x: Number(fields.entryX.value || fields.centerX.value || 0),
         y: Number(fields.entryY.value || fields.centerY.value || 0),
@@ -479,24 +505,45 @@ function newObject(seed = state.hoverWorld) {
     name: "新语义对象",
     type: "semantic_object",
     center: seed,
-    entry_pose: { frame_id: state.map.frame_id || "map", position: seed, orientation: { x: 0, y: 0, z: 0, w: 1 } },
+    entry_pose: { frame_id: currentFrameId(), position: seed, orientation: { x: 0, y: 0, z: 0, w: 1 } },
     geometry: { selection_mode: "radius", radius: state.radius },
   });
   state.map.objects.push(obj);
   selectObject(obj.object_id);
 }
 
+function nearestCloudPoint(world, maxScreenDistance = 18) {
+  if (!state.points) return null;
+  const data = state.points.data;
+  const target = worldToScreen(world);
+  const step = renderStep() * 3;
+  let best = null;
+  let bestDistance = maxScreenDistance;
+  for (let i = 0; i < data.length; i += step) {
+    const point = { x: data[i], y: data[i + 1], z: data[i + 2] };
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+    const screen = worldToScreen(point);
+    const distance = Math.hypot(screen.x - target.x, screen.y - target.y);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = point;
+    }
+  }
+  return best;
+}
+
 function setActivePoint(world) {
+  const snapped = nearestCloudPoint(world) || world;
   let obj = activeObject();
   if (!obj) {
-    newObject(world);
+    newObject(snapped);
     obj = activeObject();
   }
   if (!obj) return;
   if (state.tool === "entry") {
-    obj.entry_pose.position = { x: world.x, y: world.y, z: world.z || 0 };
+    obj.entry_pose.position = { x: snapped.x, y: snapped.y, z: snapped.z || 0 };
   } else if (state.tool === "center") {
-    obj.center = { x: world.x, y: world.y, z: world.z || 0 };
+    obj.center = { x: snapped.x, y: snapped.y, z: snapped.z || 0 };
     obj.geometry = { ...(obj.geometry || {}), selection_mode: "radius", radius: state.radius };
     if (!obj.entry_pose?.position) obj.entry_pose.position = { ...obj.center };
   } else {
@@ -523,9 +570,10 @@ function nearestObject(world) {
 }
 
 function exportJson() {
+  setFrameId(currentFrameId());
   const payload = {
     map_id: state.map.map_id || "site01",
-    frame_id: state.map.frame_id || "map",
+    frame_id: currentFrameId(),
     pcd_file: state.map.pcd_file || "",
     objects: state.map.objects.map(normalizeObject),
   };
@@ -541,6 +589,10 @@ function exportJson() {
 function pointerPosition(event) {
   const rect = els.canvas.getBoundingClientRect();
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
+function isPanPointer(event) {
+  return event.button === 1 || event.button === 2 || event.altKey || event.buttons === 4;
 }
 
 async function loadPcd(file) {
@@ -567,6 +619,7 @@ async function loadJson(file) {
     pcd_file: parsed.pcd_file || state.map.pcd_file || "",
     objects: Array.isArray(parsed.objects) ? parsed.objects.map(normalizeObject) : [],
   };
+  setFrameId(state.map.frame_id);
   if (state.map.objects[0]) state.selectedId = state.map.objects[0].object_id;
   renderObjectList();
   syncForm();
@@ -584,6 +637,11 @@ els.jsonInput.addEventListener("change", (event) => {
 });
 
 els.exportButton.addEventListener("click", exportJson);
+els.frameInput.addEventListener("change", () => {
+  setFrameId(currentFrameId());
+  syncForm();
+  draw();
+});
 els.form.addEventListener("submit", saveFromForm);
 els.newObjectButton.addEventListener("click", () => newObject());
 els.deleteObjectButton.addEventListener("click", () => {
@@ -611,8 +669,15 @@ els.radiusInput.addEventListener("input", () => {
   draw();
 });
 
+els.densityInput.addEventListener("input", () => {
+  state.density = Number(els.densityInput.value);
+  els.densityValue.value = `${state.density}%`;
+  draw();
+});
+
 els.canvas.addEventListener("pointerdown", (event) => {
-  state.dragging = event.button === 1 || event.altKey || event.buttons === 4;
+  state.dragging = isPanPointer(event);
+  if (state.dragging) event.preventDefault();
   state.lastPointer = pointerPosition(event);
   els.canvas.setPointerCapture(event.pointerId);
 });
@@ -635,6 +700,10 @@ els.canvas.addEventListener("pointerup", (event) => {
   if (!state.dragging && event.button === 0) setActivePoint(screenToWorld(pos.x, pos.y));
   state.dragging = false;
   state.lastPointer = null;
+});
+
+els.canvas.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
 });
 
 els.canvas.addEventListener("wheel", (event) => {

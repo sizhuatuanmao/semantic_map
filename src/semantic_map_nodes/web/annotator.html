@@ -39,6 +39,10 @@
               <div><dt>对象</dt><dd id="objectCount">0</dd></div>
               <div><dt>Frame</dt><dd id="frameId">map</dd></div>
             </dl>
+            <label class="field">
+              <span>ROS2 坐标系</span>
+              <input id="frameInput" value="map" placeholder="map" />
+            </label>
           </div>
 
           <div class="panel">
@@ -50,8 +54,13 @@
             </div>
             <label class="field compact">
               <span>选择半径</span>
-              <input id="radiusInput" type="range" min="0.1" max="5" step="0.1" value="1.2" />
+              <input id="radiusInput" type="range" min="0.1" max="20" step="0.1" value="1.2" />
               <output id="radiusValue">1.2 m</output>
+            </label>
+            <label class="field compact">
+              <span>点云密度</span>
+              <input id="densityInput" type="range" min="5" max="100" step="5" value="45" />
+              <output id="densityValue">45%</output>
             </label>
           </div>
 
