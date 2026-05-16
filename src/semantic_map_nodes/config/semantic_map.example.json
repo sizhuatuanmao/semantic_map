@@ -1,0 +1,63 @@
+{
+  "map_id": "site01",
+  "frame_id": "map",
+  "pcd_file": "pointcloud_map.pcd",
+  "objects": [
+    {
+      "object_id": "front_desk_001",
+      "type": "furniture",
+      "name": "前台",
+      "aliases": ["服务台", "front desk", "reception"],
+      "description": "大厅入口附近的前台",
+      "functions": ["reception"],
+      "center": {"x": 0.0, "y": 0.0, "z": 0.0},
+      "entry_pose": {
+        "frame_id": "map",
+        "position": {"x": 0.5, "y": -0.8, "z": 0.0},
+        "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}
+      },
+      "relations": [],
+      "navigable": true,
+      "confidence": 0.95,
+      "source": "example"
+    },
+    {
+      "object_id": "room_meeting_001",
+      "type": "room",
+      "name": "会议室A",
+      "aliases": ["会议室", "meeting room", "conference room"],
+      "description": "前台左边的会议室",
+      "functions": ["meeting", "discussion"],
+      "center": {"x": 2.0, "y": 1.0, "z": 0.0},
+      "entry_pose": {
+        "frame_id": "map",
+        "position": {"x": 1.6, "y": 0.8, "z": 0.0},
+        "orientation": {"x": 0.0, "y": 0.0, "z": 0.707, "w": 0.707}
+      },
+      "relations": [
+        {"predicate": "left_of", "object": "front_desk_001"}
+      ],
+      "navigable": true,
+      "confidence": 0.95,
+      "source": "example"
+    },
+    {
+      "object_id": "printer_001",
+      "type": "device",
+      "name": "打印机",
+      "aliases": ["打印的地方", "printer"],
+      "description": "办公区打印机",
+      "functions": ["print"],
+      "center": {"x": 4.0, "y": -1.2, "z": 0.0},
+      "entry_pose": {
+        "frame_id": "map",
+        "position": {"x": 3.7, "y": -1.0, "z": 0.0},
+        "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}
+      },
+      "relations": [],
+      "navigable": true,
+      "confidence": 0.9,
+      "source": "example"
+    }
+  ]
+}

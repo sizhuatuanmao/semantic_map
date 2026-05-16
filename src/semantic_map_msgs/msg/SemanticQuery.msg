@@ -1,0 +1,9 @@
+string raw_text
+string intent
+string target_name
+string[] target_aliases
+string[] required_functions
+string spatial_relation
+string reference_object
+string[] waypoints
+float32 min_confidence

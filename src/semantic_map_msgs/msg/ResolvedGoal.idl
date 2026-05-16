@@ -1,0 +1,18 @@
+#include "geometry_msgs/msg/PoseStamped.idl"
+#include "std_msgs/msg/Header.idl"
+
+module semantic_map_msgs {
+  module msg {
+    struct ResolvedGoal {
+      std_msgs::msg::Header header;
+      string query_text;
+      string target_object_id;
+      string target_name;
+      float confidence;
+      geometry_msgs::msg::PoseStamped goal_pose;
+      sequence<string> evidence;
+      string status;
+      string message;
+    };
+  };
+};

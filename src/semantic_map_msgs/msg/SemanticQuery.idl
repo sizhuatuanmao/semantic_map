@@ -1,0 +1,15 @@
+module semantic_map_msgs {
+  module msg {
+    struct SemanticQuery {
+      string raw_text;
+      string intent;
+      string target_name;
+      sequence<string> target_aliases;
+      sequence<string> required_functions;
+      string spatial_relation;
+      string reference_object;
+      sequence<string> waypoints;
+      float min_confidence;
+    };
+  };
+};

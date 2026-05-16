@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Semantic Map V0 Annotator</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <section>
+          <p class="eyebrow">Semantic Point Cloud Map</p>
+          <h1>V0 点云语义标注台</h1>
+        </section>
+        <section class="import-strip" aria-label="导入与导出">
+          <label class="file-button">
+            <input id="pcdInput" type="file" accept=".pcd" />
+            <span>导入 PCD</span>
+          </label>
+          <label class="file-button">
+            <input id="jsonInput" type="file" accept=".json,application/json" />
+            <span>导入语义 JSON</span>
+          </label>
+          <button id="exportButton" class="primary-button" type="button">导出 JSON</button>
+        </section>
+      </header>
+
+      <section class="workbench">
+        <aside class="left-rail" aria-label="地图状态与工具">
+          <div class="panel map-card">
+            <div>
+              <span class="panel-kicker">Map</span>
+              <strong id="mapName">未加载地图</strong>
+            </div>
+            <dl class="stats-grid">
+              <div><dt>点数</dt><dd id="pointCount">0</dd></div>
+              <div><dt>采样</dt><dd id="sampleCount">0</dd></div>
+              <div><dt>对象</dt><dd id="objectCount">0</dd></div>
+              <div><dt>Frame</dt><dd id="frameId">map</dd></div>
+            </dl>
+          </div>
+
+          <div class="panel">
+            <span class="panel-kicker">Tools</span>
+            <div class="tool-grid" role="radiogroup" aria-label="标注工具">
+              <button class="tool-button is-active" type="button" data-tool="center">中心点</button>
+              <button class="tool-button" type="button" data-tool="entry">入口位姿</button>
+              <button class="tool-button" type="button" data-tool="inspect">查看</button>
+            </div>
+            <label class="field compact">
+              <span>选择半径</span>
+              <input id="radiusInput" type="range" min="0.1" max="5" step="0.1" value="1.2" />
+              <output id="radiusValue">1.2 m</output>
+            </label>
+          </div>
+
+          <div class="panel object-list-panel">
+            <div class="panel-head">
+              <span class="panel-kicker">Objects</span>
+              <button id="newObjectButton" type="button" class="ghost-button">新建</button>
+            </div>
+            <div id="objectList" class="object-list" aria-live="polite"></div>
+          </div>
+        </aside>
+
+        <section class="viewport-panel" aria-label="点云地图画布">
+          <canvas id="mapCanvas"></canvas>
+          <div class="viewport-hud">
+            <span id="cursorReadout">x 0.00 / y 0.00 / z 0.00</span>
+            <span id="zoomReadout">100%</span>
+          </div>
+          <div id="dropHint" class="drop-hint">
+            <strong>导入点云地图开始标注</strong>
+            <span>支持 ASCII、binary 和 binary_compressed PCD；拖拽或使用左上方按钮导入。</span>
+          </div>
+        </section>
+
+        <aside class="right-rail" aria-label="标注详情">
+          <form id="annotationForm" class="panel editor-panel">
+            <div class="panel-head">
+              <div>
+                <span class="panel-kicker">Annotation</span>
+                <h2 id="editorTitle">新语义对象</h2>
+              </div>
+              <label class="toggle">
+                <input id="navigableInput" type="checkbox" checked />
+                <span>可导航</span>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>名称</span>
+              <input id="nameInput" required placeholder="会议室A" />
+            </label>
+            <label class="field">
+              <span>类型</span>
+              <select id="typeInput">
+                <option value="room">room</option>
+                <option value="furniture">furniture</option>
+                <option value="device">device</option>
+                <option value="facility">facility</option>
+                <option value="semantic_object">semantic_object</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>别名，逗号分隔</span>
+              <input id="aliasesInput" placeholder="会议室, meeting room" />
+            </label>
+            <label class="field">
+              <span>功能，逗号分隔</span>
+              <input id="functionsInput" placeholder="meeting, discussion" />
+            </label>
+            <label class="field">
+              <span>描述</span>
+              <textarea id="descriptionInput" rows="3" placeholder="前台左边的会议室"></textarea>
+            </label>
+
+            <div class="pose-grid">
+              <label class="field"><span>中心 X</span><input id="centerX" type="number" step="0.01" /></label>
+              <label class="field"><span>中心 Y</span><input id="centerY" type="number" step="0.01" /></label>
+              <label class="field"><span>中心 Z</span><input id="centerZ" type="number" step="0.01" /></label>
+              <label class="field"><span>入口 X</span><input id="entryX" type="number" step="0.01" /></label>
+              <label class="field"><span>入口 Y</span><input id="entryY" type="number" step="0.01" /></label>
+              <label class="field"><span>Yaw</span><input id="entryYaw" type="number" step="0.01" /></label>
+            </div>
+
+            <div class="relation-row">
+              <label class="field">
+                <span>关系</span>
+                <select id="relationPredicate">
+                  <option value="">无</option>
+                  <option value="left_of">left_of</option>
+                  <option value="right_of">right_of</option>
+                  <option value="near">near</option>
+                  <option value="inside">inside</option>
+                  <option value="front_of">front_of</option>
+                  <option value="behind">behind</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>参考对象 ID</span>
+                <input id="relationObject" placeholder="front_desk_001" />
+              </label>
+            </div>
+
+            <div class="editor-actions">
+              <button id="saveObjectButton" class="primary-button" type="submit">保存对象</button>
+              <button id="deleteObjectButton" class="danger-button" type="button">删除</button>
+            </div>
+          </form>
+        </aside>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
