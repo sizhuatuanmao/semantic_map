@@ -75,8 +75,12 @@ Open `http://127.0.0.1:8765/annotator.html`, then:
 1. Import `pointcloud_map.pcd`.
 2. Optionally import `src/semantic_map_nodes/config/semantic_map.example.json`.
 3. Use center-point and entry-pose tools to mark objects.
-4. Export JSON and use it as `semantic_map_path`.
+4. Keep the ROS 2 frame set to `map` unless your PCD was generated in a different frame.
+5. Export JSON and use it as `semantic_map_path`.
 
 The UI preserves the original PCD. It writes semantic objects in the same
 sidecar structure as `semantic_map.example.json`, including `center`,
 `entry_pose`, aliases, functions, relations, and navigability.
+The exported `entry_pose.frame_id` is what ROS 2 uses for
+`ResolvedGoal.goal_pose.header.frame_id`; for a normal Nav2 map this should be
+`map`.
